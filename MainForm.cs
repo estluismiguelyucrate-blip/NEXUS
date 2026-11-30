@@ -714,7 +714,7 @@ public sealed partial class MainForm : Form
         using var dlg=CreateSystemDialog("Conexión SQL Server",new Size(590,310));
         dlg.Controls.Add(MakeLabel("CONECTAR AL ARCHIVO DE PARTIDAS",13,Turquesa,true,24,20,480,28));
         var box=new TextBox{Left=24,Top=60,Width=520,Height=70,Multiline=true,Text=_connectionString,ScrollBars=ScrollBars.Vertical};StyleSystemInput(box);dlg.Controls.Add(box);
-        dlg.Controls.Add(MakeLabel("Usa SQL Server .\SQLEXPRESS por defecto. Puedes cambiar el servidor y la base sin alterar tu progreso.",9,Color.FromArgb(170,189,209),false,24,140,510,45));
+        dlg.Controls.Add(MakeLabel("Usa SQL Server .\\SQLEXPRESS por defecto. Puedes cambiar el servidor y la base sin alterar tu progreso.",9,Color.FromArgb(170,189,209),false,24,140,510,45));
         var save=MakeButton("PROBAR Y CONECTAR",Turquesa,Fondo,24,204,235,44);save.Click+=async(_,_)=>{_connectionString=box.Text.Trim();await TestSql(dlg);};dlg.Controls.Add(save);
         var close=MakeButton("CERRAR",Color.FromArgb(24,31,59),Color.White,280,204,150,44);close.Click+=(_,_)=>dlg.Close();dlg.Controls.Add(close);dlg.ShowDialog(this);
     }

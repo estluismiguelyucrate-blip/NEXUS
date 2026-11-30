@@ -9,11 +9,11 @@ dotnet --list-sdks | findstr /r /c:"^10\." >nul
 if errorlevel 1 goto no_sdk
 
 echo Restaurando dependencias de NEXUS...
-dotnet restore "NEXUS 2.0.csproj"
+dotnet restore "NexusGame\NexusCopia.csproj"
 if errorlevel 1 goto failed
 
 echo Iniciando NEXUS...
-dotnet run --no-restore --project "NEXUS 2.0.csproj"
+dotnet run --no-restore --project "NexusGame\NexusCopia.csproj"
 if errorlevel 1 goto failed
 exit /b 0
 
