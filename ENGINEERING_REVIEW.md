@@ -1,159 +1,146 @@
 # ENGINEERING REVIEW - NEXUS
 
 **Jornada 01: Engineering Review**  
-**Proyecto:** NEXUS 2.0  
+**Proyecto:** NEXUS  
 **Fecha:** 30 de noviembre de 2026  
 **Modalidad:** Individual
 
-Este documento revisa el código que está publicado en el repositorio de NEXUS. Separé lo que se puede comprobar leyendo el proyecto de lo que todavía necesita probarse en una computadora conectada a SQL Server.
+Esta revisión corresponde a la versión que ahora está en la rama `main`: el juego gráfico de plataformas hecho con C# y Windows Forms. El código anterior se conserva en la raíz como referencia; el proyecto que se abre desde la solución principal está en `NexusGame/`.
 
 ## Misión 01 - Technical Assessment
 
 ### 1. Lógica de programación
 
-**Ubicación:** `GameSession.cs`, método `Mover`, líneas 127-136.
+**Ubicación:** `NexusGame/src/Game/PlatformerForm.cs`, método `UpdateGame`, líneas 245-264.
 
 ```csharp
-int df = fila - Mapa.Fila, dc = columna - Mapa.Columna;
-if (Math.Abs(df) + Math.Abs(dc) != 1)
-    return "Solo puedes avanzar a una zona adyacente.";
-if (!Mapa.Mover(df, dc))
-    return "El borde del sector bloquea el paso.";
-Cadete.CambiarEnergia(-2);
+if (_won || _gameOver) return;
+_worldTicks++;
+float input = (_held.Contains(Keys.Right) || _held.Contains(Keys.D) ? 1 : 0)
+    - (_held.Contains(Keys.Left) || _held.Contains(Keys.A) ? 1 : 0);
+_vx = Math.Clamp(_vx, -maxSpeed, maxSpeed);
+_x = Math.Clamp(_x + _vx, 0, WorldWidth - PlayerWidth);
+_vy = Math.Min(_vy + .67f, 13);
+_y += _vy;
 ```
 
-Este método revisa que el jugador avance a una casilla vecina y que no salga del mapa. Si el movimiento se acepta, le resta energía. Es importante porque aplica una regla del juego antes de mostrar el resultado en pantalla.
+En cada paso del juego se leen las teclas, se limita la velocidad y se actualiza la posición del cazador. Si la partida terminó, la actualización se detiene. Esto hace que el movimiento sea continuo y respeta los límites del nivel.
 
 ### 2. Arreglos o colecciones
 
-**Ubicación:** `Program.cs`, clase `Inventario`, líneas 313-329.
+**Ubicación:** `NexusGame/src/Game/GameCatalog.cs`, líneas 26-37.
 
 ```csharp
-public const int Capacidad = 6;
-private readonly List<Objeto> _objetos = new List<Objeto>();
-
-public bool Agregar(Objeto objeto)
+internal static class DungeonCatalog
 {
-    if (_objetos.Count >= Capacidad)
-    {
-        Consola.Escribir($"Inventario lleno. No puedes llevar {objeto.Nombre}.", ConsoleColor.Yellow);
-        return false;
-    }
-    _objetos.Add(objeto);
-    Consola.Escribir($"{objeto.Nombre} agregado al inventario.", ConsoleColor.Green);
-    return true;
+    public static readonly DungeonDefinition[] All =
+    [
+        new("umbral", "Ruinas del Umbral", ...),
+        new("bosque", "Bosque Carmesí", ...),
+        new("ciudad", "Bastión Carmesí", ...)
+    ];
 }
 ```
 
-El inventario usa una lista para guardar objetos distintos y limita el espacio a seis. Esto permite agregar, consultar, usar y quitar recursos durante la exploración.
+El catálogo guarda los niveles en un arreglo de definiciones. El menú puede recorrerlo para cambiar de mazmorra y el juego usa los datos del nivel elegido. También existen arreglos para los cazadores y las dificultades.
 
 ### 3. Programación orientada a objetos
 
-**Ubicación:** `Program.cs`, clases `Personaje` y `Cadete`, líneas 45-82.
+**Ubicación:** `NexusGame/src/UI/MainMenuForm.cs`, línea 8, y `NexusGame/src/Game/GameCatalog.cs`, línea 57.
 
 ```csharp
-public abstract class Personaje
-{
-    public abstract string Tipo { get; }
-    public virtual void Reaccionar(Cadete cadete, bool fueAtacado) { }
-    public abstract void Mostrar(bool completo);
-}
-
-public class Cadete : Personaje
-{
-    public Cadete(string nombre, int edad, int energia, int estabilidad)
-        : base(Validar(nombre, edad), MAX, energia, 12)
-    {
-        Edad = edad;
-        Inventario = new Inventario();
-    }
-
-    public override string Tipo { get { return "Cadete"; } }
-}
+internal sealed partial class MainMenuForm : Form
+internal sealed record HunterArchetype(
+    string Id, string Name, string ClassName, string Title, string Sprite,
+    string AbilityName, string AbilityHint, int AttackRange, int Damage, Color Aura);
 ```
 
-`Cadete` hereda datos y comportamientos de `Personaje`. La clase base también obliga a cada tipo de personaje a definir su tipo y su reacción. Así se pueden usar personajes diferentes en los encuentros sin repetir toda la estructura.
+El formulario hereda de `Form`, que es la base de Windows Forms. `HunterArchetype` representa los datos de cada cazador en un tipo propio. Esta separación ayuda a que el menú y las reglas utilicen la información del mismo cazador.
 
 ### 4. Formularios y eventos de Windows Forms
 
-**Ubicación:** `MainForm.cs`, línea 206.
+**Ubicación:** `NexusGame/src/UI/MainMenuForm.cs`, líneas 52-65.
 
 ```csharp
-var cont = MenuButton("↻   CONTINUAR PARTIDA", 409, false);
-cont.Click += async (_, _) => await LoadGame();
-menu.Controls.Add(cont);
+btnPlay.Click += (_, _) => StartDungeon();
+btnContinue.Click += (_, _) => ContinueExpedition();
+btnDungeon.Click += (_, _) => CycleDungeon();
+btnHunter.Click += (_, _) => ChangeHunter();
 ```
 
-Este fragmento crea el botón para continuar. Cuando el jugador hace clic, se ejecuta la carga de la partida. Es un evento de Windows Forms conectado con una acción del juego.
+Son botones del formulario principal. Cada evento ejecuta una acción distinta: iniciar o continuar una partida, o cambiar de nivel y cazador. En la partida también se usan eventos de teclado para mover, saltar, atacar y guardar.
 
 ### 5. Integración de C# con SQL Server
 
-**Ubicación:** `MainForm.cs`, métodos `SaveSqlBackup` (línea 632), `LoadGame` (línea 644) y `LoadSqlSession` (línea 664). La acción de prueba se inicia desde `TestSql` (línea 552).
+**Ubicación:** `NexusGame/src/Data/ProgressStore.cs`, método `SaveExpedition`, líneas 137-188; creación de tablas en `NexusGame/src/Database/SqlServerSchema.cs`, líneas 8-58.
 
 ```csharp
-using var con = await OpenGameDatabase();
-await EnsureSchema(con);
-using var cmd = con.CreateCommand();
-cmd.CommandText="IF EXISTS (SELECT 1 FROM dbo.PartidaNexus WHERE NombreCadete=@nombre) UPDATE dbo.PartidaNexus SET Fila=@fila,Columna=@columna,Energia=@energia,Estabilidad=@estabilidad,XP=@xp,EstadoJson=@estado,FechaActualizacion=SYSUTCDATETIME() WHERE NombreCadete=@nombre ELSE INSERT dbo.PartidaNexus(NombreCadete,Fila,Columna,Energia,Estabilidad,XP,EstadoJson) VALUES(@nombre,@fila,@columna,@energia,@estabilidad,@xp,@estado);";
-cmd.Parameters.AddWithValue("@nombre",_session.Cadete.Nombre);
-cmd.Parameters.Add("@estado",System.Data.SqlDbType.NVarChar,-1).Value=_session.Exportar();
-await cmd.ExecuteNonQueryAsync();
+using var connection = OpenDatabase();
+using var transaction = connection.BeginTransaction();
+const string upsert = """
+    UPDATE dbo.ExpeditionSave SET DungeonIndex=@dungeon, DifficultyIndex=@difficulty,
+        PlayerX=@x, PlayerY=@y, Score=@score WHERE ProfileId=1;
+    IF @@ROWCOUNT=0 INSERT dbo.ExpeditionSave
+        (ProfileId,DungeonIndex,DifficultyIndex,PlayerX,PlayerY,Score)
+        VALUES (1,@dungeon,@difficulty,@x,@y,@score);
+    """;
+using var command = new SqlCommand(upsert, connection, transaction);
+command.Parameters.AddWithValue("@dungeon", save.DungeonIndex);
+// También se agregan parámetros para el resto de los valores.
+command.ExecuteNonQuery();
+transaction.Commit();
 ```
 
-El programa usa `Microsoft.Data.SqlClient` para guardar una copia del estado de la partida. El nombre y el estado se envían como parámetros. Al continuar, el programa consulta `EstadoJson` en `dbo.PartidaNexus` y reconstruye la sesión con `GameSession.Restaurar`.
+El juego guarda el estado de la expedición en SQL Server con una transacción y parámetros. Al continuar, lee el registro y sus datos relacionados. La aplicación crea la base y las tablas si la cuenta de Windows tiene permisos. El paquete usado por el cliente C# es `Microsoft.Data.SqlClient 7.1.2`.
 
-**Fuentes del código:** [GameSession.cs](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/GameSession.cs#L127), [Program.cs](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/Program.cs#L45), [MainForm.cs](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/MainForm.cs#L206).
+**Fuentes de código:** [lógica del juego](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/NexusGame/src/Game/PlatformerForm.cs#L245), [catálogos](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/NexusGame/src/Game/GameCatalog.cs#L26), [menú Windows Forms](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/NexusGame/src/UI/MainMenuForm.cs#L52), [guardado SQL](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/NexusGame/src/Data/ProgressStore.cs#L137), [esquema SQL](https://github.com/estluismiguelyucrate-blip/NEXUS/blob/main/NexusGame/src/Database/SqlServerSchema.cs#L8).
 
 ## Misión 02 - Database Assessment
 
-### Tabla encontrada
+### Tablas encontradas
 
-En el código se crea una tabla llamada `dbo.PartidaNexus`. Tiene estos campos: `PartidaId`, `NombreCadete`, `Fila`, `Columna`, `Energia`, `Estabilidad`, `XP`, `EstadoJson` y `FechaActualizacion`. `NombreCadete` es único. No encontré tablas separadas para jugadores, mapas, objetos o misiones: el estado completo se guarda como JSON en una fila por nombre de cadete.
+El programa crea cinco tablas: `dbo.HunterProgress` (perfil, experiencia y créditos), `dbo.ExpeditionSave` (estado principal de la partida), `dbo.ExpeditionShardSave` (fragmentos), `dbo.ExpeditionEnemySave` (enemigos) y `dbo.ExpeditionTrapSave` (trampas). El perfil y la expedición son únicos por `ProfileId=1`. Los datos asociados a enemigos, trampas y fragmentos se guardan por separado.
 
-La tabla se prepara desde `EnsureSchema` en `MainForm.cs`, líneas 637-640. No encontré un script SQL de inicialización en la rama pública revisada; la aplicación contiene el SQL para crearla.
-
-### Matriz CRUD
+### Matriz CRUD según el código
 
 | Tabla | Create | Read | Update | Delete |
 |---|---|---|---|---|
-| `dbo.PartidaNexus` | Sí en el código: `EnsureSchema` crea la tabla si no existe. Falta verificarlo contra una instancia. | Sí en el código: `LoadGame` consulta el guardado SQL más reciente cuando corresponde. Falta probarlo conectado. | Sí en el código: `SaveSqlBackup` inserta o actualiza por `NombreCadete`. Falta probarlo conectado. | No está implementado desde la aplicación. Por ahora no hay una opción para borrar una copia SQL; no es necesaria para jugar, pero sería útil para administrar guardados. |
+| `HunterProgress` | Sí, crea el perfil inicial. | Sí, carga perfil y progreso. | Sí, actualiza el perfil al guardar progreso. | No hay opción en el juego; no se necesita para jugar. |
+| `ExpeditionSave` | Sí, crea la primera partida. | Sí, se usa al continuar. | Sí, reemplaza el estado guardado. | Sí, se borra al completar la última mazmorra. |
+| `ExpeditionShardSave` | Sí, guarda fragmentos recogidos. | Sí, recupera fragmentos. | Se reemplaza durante el guardado: borra filas anteriores e inserta las actuales. | Sí, al reemplazar o borrar la expedición. |
+| `ExpeditionEnemySave` | Sí, guarda estado de enemigos. | Sí, recupera enemigos. | Se reemplaza durante el guardado. | Sí, al reemplazar o borrar la expedición. |
+| `ExpeditionTrapSave` | Sí, guarda fases de trampas. | Sí, recupera fases. | Se reemplaza durante el guardado. | Sí, al reemplazar o borrar la expedición. |
 
-### Guardar y continuar
+### Prueba de guardar y continuar
 
-El guardado principal se hace en un archivo local dentro de `%LOCALAPPDATA%\NEXUS\savegame.json`. SQL Server es una copia opcional. El botón de continuar intenta recuperar el archivo local y, si corresponde, usa la copia SQL. Esto significa que el juego puede seguir funcionando sin instalar SQL Server.
+El guardado normal ya no es solo una propuesta. El 30 de noviembre de 2026 ejecuté el juego de esta versión en Windows y lo conecté a `.\\SQLEXPRESS` usando la base aislada `NEXUS_QA_20261130`. Dentro de la partida pulsé F5; la interfaz confirmó **“Partida guardada en SQL Server”**. Volví al menú, comprobé que Continuar quedara habilitado y seleccioné la partida. El juego abrió la expedición guardada desde SQL Server. La prueba usó una base QA y no tocó la base habitual `NexusCopyDb`.
 
-En `MainForm.cs`, el botón **Probar y conectar** ahora ejecuta un recorrido de ida y vuelta con SQL: crea una partida con nombre temporal único, la guarda, la recupera desde la tabla, cambia energía y XP, vuelve a guardarla, comprueba los valores y elimina el registro temporal. La partida del jugador no se usa en esta prueba. El juego normal sigue guardando primero en el archivo local y sincroniza la copia SQL cuando la conexión está activa.
+**Resultado:** guardado y recuperación desde SQL Server comprobados mediante la interfaz. El juego no ofrece almacenamiento alternativo en archivo cuando SQL Server está desconectado: informa el error y necesita que el servidor vuelva a estar disponible.
 
-Para probarla sin mezclarla con partidas reales, se puede configurar en la ventana de conexión una base de prueba, por ejemplo `NEXUS_QA`, y el servidor local `.\SQLEXPRESS`. El botón prepara la base y la tabla si la cuenta tiene permisos, y muestra el resultado del recorrido.
+### Mejoras pendientes
 
-**Estado de la ejecución real al 30 de noviembre de 2026:** la instancia `.\SQLEXPRESS` no aceptó conexiones desde este equipo; `sqlcmd` devolvió que no encontró la instancia y agotó el tiempo de conexión. Tampoco respondió LocalDB. No pude ejecutar el nuevo recorrido de la interfaz contra el servidor, así que sigue **pendiente** y no está marcado como aprobado. El registro de prueba aún no se ha creado; no se modificaron partidas existentes.
-
-### Mejoras pendientes de base de datos
-
-- Probar una partida completa: guardar, cerrar el juego y continuar con SQL disponible.
-- Agregar una forma de elegir qué cadete o partida SQL cargar; la consulta actual toma la copia más reciente.
-- Agregar una opción de borrar una partida si se necesita administrar varias.
-- Revisar los permisos: el código intenta crear la base si no existe, por eso la cuenta de conexión necesita permisos de creación durante esa configuración.
-- Definir respaldos y recuperación de la base para una instalación compartida.
+- Probar recuperación después de cerrar y volver a abrir completamente la aplicación, además de la prueba menú-partida realizada.
+- Agregar selección de varios perfiles; actualmente el esquema usa un solo perfil (`ProfileId=1`).
+- Probar recuperación ante una interrupción durante la transacción y documentar respaldos.
+- Confirmar el número de versión/build exacto del motor con `SELECT @@VERSION` antes de instalarlo en una VM.
 
 ## Misión 03 - Infrastructure Request
 
-Esta es una solicitud inicial para una prueba pequeña en Proxmox. La versión actual es una aplicación de escritorio: el programa gráfico debe ejecutarse en las computadoras Windows de los jugadores. La máquina virtual propuesta alojaría la base de datos para las copias SQL; no alojaría la interfaz del juego.
+NEXUS es una aplicación de escritorio. El juego se ejecuta en las computadoras Windows de los jugadores; la VM solicitada alojaría SQL Server para almacenar perfiles y partidas.
 
-| Pregunta | Solicitud preliminar |
+| Pregunta | Solicitud preliminar para NEXUS |
 |---|---|
-| ¿Qué se instalaría en el servidor? | Solo SQL Server Database Engine y la base `NEXUS`. La aplicación NEXUS se instala en cada computadora cliente. |
-| ¿Qué sistema operativo y software? | Una VM con Windows Server 2022 y SQL Server 2022 Express. En cada cliente: Windows y .NET 10 Desktop Runtime para abrir la aplicación WinForms. SSMS se instalaría solo en la computadora de quien administre la base, si hace falta. Son versiones propuestas para la prueba; el proyecto no fija actualmente la versión del motor SQL. |
-| ¿Cuántos recursos? | 2 vCPU, 4 GB de RAM y 60 GB de disco virtual. Es una estimación inicial para pocos estudiantes y una tabla de guardados, no una medición de carga. |
-| ¿Qué motor y versión? | El código usa SQL Server mediante `Microsoft.Data.SqlClient` (paquete 7.1.2). No declara una versión instalada del motor. Se propone SQL Server 2022 Express para la prueba, sujeto a aprobación del docente. |
-| ¿Cómo se conectarían los usuarios? | Cada cliente Windows se conectaría por la red local de la universidad a la VM SQL usando TCP/IP. Se abriría en el firewall solo el puerto configurado para SQL Server y solo desde esa red. El código usa autenticación integrada en su cadena predeterminada; antes de desplegarlo en la red hay que crear y probar las cuentas y permisos necesarios. |
-| ¿Por qué esos recursos? | NEXUS guarda partidas pequeñas en una sola tabla y el servidor sería solo para una prueba con pocos clientes. Dos procesadores virtuales y 4 GB permiten iniciar la prueba con margen básico; 60 GB dejan espacio para el sistema, SQL, registros y copias. Se debe medir el uso y ajustar si aumenta la cantidad de jugadores. |
+| ¿Qué se instalaría en el servidor? | SQL Server Database Engine y la base `NexusCopyDb`. La aplicación Windows Forms se instala en cada equipo cliente. |
+| ¿Qué sistema operativo y software? | Una VM con Windows Server 2022 y SQL Server 2025 Express como propuesta para la prueba. En cada cliente: Windows y .NET 10 Desktop Runtime. La versión instalada en el equipo donde hice la prueba es SQL Server Express en la instancia `SQLEXPRESS`; no registré su número de build, así que no afirmo que sea SQL Server 2025. |
+| ¿Cuántos recursos? | Estimación inicial: 2 vCPU, 4 GB de RAM y 40 GB de disco para una prueba pequeña. No son valores medidos ni una asignación aprobada. |
+| ¿Qué motor y versión? | La aplicación se conecta a Microsoft SQL Server usando `Microsoft.Data.SqlClient 7.1.2`. En mi equipo está disponible la instancia local SQL Server Express `SQLEXPRESS`; falta capturar `SELECT @@VERSION` para anotar su versión exacta. Para la VM se propone SQL Server 2025 Express. |
+| ¿Cómo se conectarían los usuarios? | La aplicación cliente se conecta al motor SQL por TCP/IP dentro de la red institucional. Se debe abrir el puerto SQL solo para esa red. La cadena inicial usa autenticación integrada de Windows; para conexiones entre equipos hay que definir y probar cuentas con permisos mínimos, posiblemente mediante el dominio institucional. |
+| ¿Qué justifica los recursos? | El servidor solo almacenará progreso de un juego y una cantidad pequeña de tablas. Dos vCPU y 4 GB permiten comenzar una prueba de pocos usuarios; 40 GB dan espacio para Windows Server, SQL, datos, registros y respaldos iniciales. Se deben medir consumos y ajustar antes de ampliar el uso. |
 
-La cifra de recursos es una recomendación inicial, no un requisito oficial de Microsoft ni una asignación ya aprobada. SQL Server Express tiene límites de edición, así que si el uso crece se debe volver a evaluar la edición y los recursos. Microsoft indica un mínimo de 6 GB disponibles para instalar SQL Server 2022, pero eso no incluye el espacio que se quiera reservar para el sistema, datos y respaldos.
+Esta solicitud es preliminar y depende de la autorización del docente. Microsoft documenta para SQL Server 2025 un mínimo de 6 GB de espacio disponible y recomienda al menos 4 GB de RAM para ediciones distintas de Express; los recursos propuestos son para una VM de prueba, no reemplazan la evaluación de capacidad. SQL Server 2025 Express admite bases relacionales de hasta 50 GB.
 
-**Fuentes técnicas consultadas:** [requisitos de hardware y software de SQL Server 2022](https://learn.microsoft.com/en-us/sql/sql-server/install/hardware-and-software-requirements-for-installing-sql-server-2022) y [límites y características de las ediciones de SQL Server 2022](https://learn.microsoft.com/en-us/sql/sql-server/editions-and-components-of-sql-server-2022).
+Fuentes técnicas: [requisitos de SQL Server 2025](https://learn.microsoft.com/en-us/sql/sql-server/install/hardware-and-software-requirements-for-installing-sql-server-2025), [límites de SQL Server 2025 Express](https://learn.microsoft.com/en-us/sql/sql-server/what-s-new-in-sql-server-2025), [.NET Desktop Runtime para Windows Forms](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
 
 ## Estado de esta revisión
 
-El documento describe la rama pública `main` que revisé el 30 de noviembre de 2026. Los fragmentos y las operaciones se identificaron en el código. La conexión y el guardado SQL contra una VM de Proxmox quedan pendientes porque esta revisión no se hizo con esa infraestructura conectada. La solicitud debe ser revisada y autorizada por el docente antes de crear la máquina virtual.
-
+Los fragmentos se contrastaron con el código de `main`. La conexión, guardado y recuperación por SQL Server fueron probados en la base aislada indicada. La propuesta de VM aún debe ser revisada y autorizada por el docente.
