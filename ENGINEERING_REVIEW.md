@@ -72,23 +72,25 @@ Son botones del formulario principal. Cada evento ejecuta una acción distinta: 
 
 ### 5. Integración de C# con SQL Server
 
-**Ubicación:** `NexusGame/src/Data/ProgressStore.cs`, método `SaveExpedition`, líneas 137-188; creación de tablas en `NexusGame/src/Database/SqlServerSchema.cs`, líneas 8-58.
+**Ubicación:** `NexusGame/src/Data/ProgressStore.cs`, método `SaveSql`, líneas 241-259; creación de tablas en `NexusGame/src/Database/SqlServerSchema.cs`, líneas 8-58. El guardado de la expedición y sus transacciones están en `ProgressStore.SaveExpedition()`, líneas 137-188.
 
 ```csharp
-using var connection = OpenDatabase();
-using var transaction = connection.BeginTransaction();
-const string upsert = """
-    UPDATE dbo.ExpeditionSave SET DungeonIndex=@dungeon, DifficultyIndex=@difficulty,
-        PlayerX=@x, PlayerY=@y, Score=@score WHERE ProfileId=1;
-    IF @@ROWCOUNT=0 INSERT dbo.ExpeditionSave
-        (ProfileId,DungeonIndex,DifficultyIndex,PlayerX,PlayerY,Score)
-        VALUES (1,@dungeon,@difficulty,@x,@y,@score);
+const string sql = """
+    UPDATE dbo.HunterProgress
+       SET HunterId = @hunter, Experience = @xp, Credits = @credits,
+           ClearedDungeons = @cleared, BestScore = @best, UpdatedAt = SYSUTCDATETIME()
+     WHERE ProfileId = 1;
+    IF @@ROWCOUNT = 0
+        INSERT dbo.HunterProgress (ProfileId, HunterId, Experience, Credits, ClearedDungeons, BestScore)
+        VALUES (1, @hunter, @xp, @credits, @cleared, @best);
     """;
-using var command = new SqlCommand(upsert, connection, transaction);
-command.Parameters.AddWithValue("@dungeon", save.DungeonIndex);
-// También se agregan parámetros para el resto de los valores.
+using var command = new SqlCommand(sql, connection);
+command.Parameters.AddWithValue("@hunter", profile.HunterId);
+command.Parameters.AddWithValue("@xp", profile.Experience);
+command.Parameters.AddWithValue("@credits", profile.Credits);
+command.Parameters.AddWithValue("@cleared", profile.ClearedDungeons);
+command.Parameters.AddWithValue("@best", profile.BestScore);
 command.ExecuteNonQuery();
-transaction.Commit();
 ```
 
 El juego guarda el estado de la expedición en SQL Server con una transacción y parámetros. Al continuar, lee el registro y sus datos relacionados. La aplicación crea la base y las tablas si la cuenta de Windows tiene permisos. El paquete usado por el cliente C# es `Microsoft.Data.SqlClient 7.1.2`.
