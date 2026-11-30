@@ -31,13 +31,15 @@ En cada paso del juego se leen las teclas, se limita la velocidad y se actualiza
 **Ubicación:** `NexusGame/src/Game/GameCatalog.cs`, líneas 26-37.
 
 ```csharp
-internal static class DungeonCatalog
+internal sealed record HunterArchetype(string Id, string Name, string ClassName, string Title, string Sprite, string AbilityName, string AbilityHint, int AttackRange, int Damage, Color Aura);
+
+internal static class HunterCatalog
 {
-    public static readonly DungeonDefinition[] All =
+    public static readonly HunterArchetype[] All =
     [
-        new("umbral", "Ruinas del Umbral", ...),
-        new("bosque", "Bosque Carmesí", ...),
-        new("ciudad", "Bastión Carmesí", ...)
+        new("soren", "Soren Valc", "Vanguardia", "El Muro Errante", "assets/characters/hunter-soren.png", "Eclipse Gemelo", "Corte doble frontal de gran daño", 135, 3, Color.FromArgb(160,104,255)),
+        new("ariadna", "Ariadna Vela", "Arcanista", "Portadora de la Llama", "assets/characters/hunter-ariadna.png", "Lanza Solar", "Proyectil ígneo de largo alcance", 245, 2, Color.FromArgb(255,197,73)),
+        new("kael", "Kael Ordo", "Tirador", "Doble Pulso", "assets/characters/hunter-kael.png", "Ráfaga Esmeralda", "Tres disparos rápidos en línea", 195, 1, Color.FromArgb(79,239,142))
     ];
 }
 ```
@@ -50,9 +52,10 @@ El catálogo guarda los niveles en un arreglo de definiciones. El menú puede re
 
 ```csharp
 internal sealed partial class MainMenuForm : Form
-internal sealed record HunterArchetype(
-    string Id, string Name, string ClassName, string Title, string Sprite,
-    string AbilityName, string AbilityHint, int AttackRange, int Damage, Color Aura);
+```
+
+```csharp
+internal sealed record HunterArchetype(string Id, string Name, string ClassName, string Title, string Sprite, string AbilityName, string AbilityHint, int AttackRange, int Damage, Color Aura);
 ```
 
 El formulario hereda de `Form`, que es la base de Windows Forms. `HunterArchetype` representa los datos de cada cazador en un tipo propio. Esta separación ayuda a que el menú y las reglas utilicen la información del mismo cazador.
