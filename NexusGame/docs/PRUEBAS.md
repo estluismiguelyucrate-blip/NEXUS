@@ -1,59 +1,45 @@
-# Pruebas y depuración de Nexus Copy
+# Pruebas y verificación de NEXUS
 
-Rama de trabajo: `testing-debugging`
-Método seleccionado: `ProgressStore.DeleteExpedition()`
+Este registro corresponde al juego gráfico que está en `main`, dentro de `NexusGame/`. Los resultados siguientes distinguen la comprobación del código de las pruebas manuales que sí se ejecutaron.
 
-## Cambio funcional
+## Prueba manual de SQL Server
 
-`DeleteExpedition` elimina el guardado activo de `ExpeditionSave` y las filas asociadas de fragmentos, enemigos y trampas. Antes ejecutaba cuatro instrucciones `DELETE` en una sola llamada, pero sin una transacción explícita: si una instrucción fallaba después de que otra hubiera terminado, la base podía conservar un guardado incompleto.
+**Fecha:** 30 de noviembre de 2026  
+**Motor probado:** instancia local SQL Server Express `.\\SQLEXPRESS`  
+**Base aislada:** `NEXUS_QA_20261130`  
+**Flujo:** iniciar el juego, comenzar una mazmorra, guardar con F5, volver al menú y seleccionar **Continuar**.
 
-Ahora inicia una transacción SQL, ejecuta los cuatro borrados en ella y confirma únicamente después de completarlos. Si ocurre una excepción, la transacción sin confirmar se revierte al cerrarse y el método conserva el tratamiento existente del error de conexión. El método no tiene parámetros. Si tiene éxito, no devuelve valor y `SqlAvailable` queda en `true`; si falla por un error SQL, establece `SqlAvailable` en `false` y comunica el error con las instrucciones de conexión existentes.
+| Paso | Resultado observado |
+|---|---|
+| Abrir la aplicación y cargar el perfil desde SQL Server | La aplicación abrió el menú con SQL conectado. |
+| Guardar durante la expedición con F5 | La interfaz confirmó: “Partida guardada en SQL Server. Puedes continuar desde el menú.” |
+| Volver al menú | La opción **Continuar** quedó disponible. |
+| Elegir **Continuar** | Se abrió la expedición recuperada desde SQL Server. |
 
-Antes:
+La prueba se hizo con una base QA separada; no se usó ni modificó la base habitual `NexusCopyDb`. Confirma el flujo de guardado y recuperación desde la interfaz, pero no sustituye una prueba de despliegue en una VM de Proxmox. El código de guardado usa transacciones en `ProgressStore.SaveExpedition()`; el código de borrado también agrupa las eliminaciones relacionadas en una transacción. No se realizó una prueba de fallo forzado para demostrar la reversión de ambas operaciones.
 
-```csharp
-using var connection = OpenDatabase();
-using var command = new SqlCommand(
-    "DELETE dbo.ExpeditionSave WHERE ProfileId=1; " +
-    "DELETE dbo.ExpeditionShardSave WHERE ProfileId=1; " +
-    "DELETE dbo.ExpeditionEnemySave WHERE ProfileId=1; " +
-    "DELETE dbo.ExpeditionTrapSave WHERE ProfileId=1;",
-    connection);
-command.ExecuteNonQuery();
-SqlAvailable = true;
-```
+## Matriz de verificación
 
-Después:
+| ID | Caso | Estado |
+|---|---|---|
+| BUILD-01 | Restaurar y compilar la solución principal `NEXUS 2.0.slnx` en Release | Aprobado en el equipo local. |
+| BUILD-02 | Compilar el proyecto de referencia `NEXUS 2.0.csproj` | Aprobado en el equipo local. |
+| PUBLISH-01 | Publicar `NexusGame/NexusCopia.csproj` autocontenido para Windows x64 | Aprobado en el equipo local. |
+| SQL-01 | Guardar una expedición desde la interfaz en la base QA de SQL Server | Aprobado; se mostró la confirmación de guardado. |
+| SQL-02 | Volver al menú y continuar la expedición desde SQL Server | Aprobado; se abrió la partida recuperada. |
+| SQL-03 | Apagar el servidor e intentar continuar | Pendiente de repetir como caso de error controlado. |
+| SQL-04 | Interrumpir una transacción para comprobar reversión automática | Pendiente. |
+| VM-01 | Desplegar la base en una máquina virtual Proxmox y conectarse desde otro equipo | Pendiente de aprobación y disponibilidad de infraestructura. |
+| REOPEN-01 | Cerrar completamente el juego y comprobar la partida después de iniciar de nuevo | Pendiente; la prueba realizada volvió al menú y usó Continuar. |
 
-```csharp
-using var connection = OpenDatabase();
-using var transaction = connection.BeginTransaction();
-using var command = new SqlCommand(
-    "DELETE dbo.ExpeditionSave WHERE ProfileId=1; " +
-    "DELETE dbo.ExpeditionShardSave WHERE ProfileId=1; " +
-    "DELETE dbo.ExpeditionEnemySave WHERE ProfileId=1; " +
-    "DELETE dbo.ExpeditionTrapSave WHERE ProfileId=1;",
-    connection, transaction);
-command.ExecuteNonQuery();
-transaction.Commit();
-SqlAvailable = true;
-```
+Las compilaciones mostraron una advertencia de NuGet al no poder consultar el servicio de vulnerabilidades, pero la restauración, compilación y publicación finalizaron correctamente. El resultado se debe repetir en GitHub Actions después del cambio publicado.
 
-## Casos de prueba
+## Repetir la prueba de guardado
 
-| ID | Caso | Preparación y pasos | Resultado esperado |
-|---|---|---|---|
-| INPUT-01 | Selecciones fuera de rango | Navegar por cazadores, mazmorras y dificultades con teclado y botones | La selección permanece dentro de los elementos de los catálogos; la aplicación no lanza una excepción. |
-| SAVE-01 | Guardar una partida | Iniciar una expedición, recoger un fragmento y guardar con F5 | `ExpeditionSave` y sus filas de fragmentos, enemigos y trampas reflejan el estado guardado. |
-| LOAD-01 | Recuperar una partida | Cerrar la ventana de juego con Esc, volver al menú y seleccionar Continuar; para la demostración completa, cerrar y reabrir la app antes de Continuar | Se recuperan mapa, posición, checkpoint, puntaje, vidas, jefe, fragmentos, enemigos y trampas. |
-| DELETE-01 | Borrar atómicamente | Crear una partida con datos relacionados y ejecutar `ProgressStore.DeleteExpedition()` | Al terminar, no quedan filas del perfil en ninguna de las cuatro tablas. La llamada usa una única transacción. |
-| SQL-ERR-01 | Servidor detenido | Detener SQL Server o configurar una instancia inexistente; intentar cargar o guardar desde el menú | NEXUS muestra el error documentado, actualiza el estado de SQL y no confirma un guardado que no ocurrió. |
-| SQL-ERR-02 | Fallo durante el borrado | En una base de prueba, provocar una restricción o error en una de las tablas durante el borrado | La transacción no confirma un borrado parcial; al consultar de nuevo, la operación queda revertida. |
+1. Asegúrate de que el servicio **SQL Server (SQLEXPRESS)** esté iniciado.
+2. Clona el repositorio y abre `NEXUS 2.0.slnx` en Visual Studio, o ejecuta `Iniciar-NEXUS.bat`.
+3. Si vas a usar una base separada para QA, define `NEXUS_SQLSERVER_CONNECTION` con una cadena de conexión que apunte a esa base y permisos para crear el esquema.
+4. Inicia una mazmorra, pulsa F5, vuelve al menú con Esc y elige **Continuar**.
+5. Comprueba que el mensaje confirme el guardado y que la partida recuperada abra el nivel.
 
-## Estado de ejecución
-
-La corrección está en el commit `99a46c34eb7b35bcf742ae920452c1d5b59f72d2` de la rama `testing-debugging`. GitHub Actions ejecutó el workflow `Nexus Copy CI` en la rama `testing-debugging` (run 45355839846) y completó correctamente restauración, compilación Release, publicación Windows y carga del artefacto. Esto valida la compilación y el empaquetado, no los casos de interfaz ni la conexión a SQL Server. No se marca como aprobada una prueba que no se haya ejecutado.
-
-## Integración
-
-El pull request #1 se integró en `main` mediante squash después de la compilación correcta de GitHub Actions. Commit integrado: `e81c82352cd9d8d980bd5427ff882d6ca0658727`. Los casos manuales de base de datos siguen pendientes.
+El juego usa SQL Server como persistencia y no guarda una copia local si SQL no está disponible. La configuración predeterminada es `Server=.\\SQLEXPRESS;Initial Catalog=NexusCopyDb;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=15`.
