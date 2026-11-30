@@ -1,12 +1,14 @@
 # NEXUS
 
-NEXUS es una aventura 2D de cazadores y mazmorras para Windows, desarrollada con C# y Windows Forms. El juego principal de este repositorio ahora es la versión de plataformas transferida desde `NEXUS_MEJORADO_AL_100`; el código anterior se conserva en la raíz como referencia.
+NEXUS es una aventura 2D de cazadores y mazmorras para Windows, desarrollada con C# y Windows Forms. El juego principal de este repositorio ahora es la versión de plataformas transferida desde `NEXUS_MEJORADO_AL_100`. El código anterior se conserva en la raíz como referencia; el proyecto principal está en `NexusGame/`.
 
-## Iniciar el juego
+## Ejecutar
 
-Requiere Windows y .NET 10 SDK. En la carpeta del repositorio ejecuta:
+Requisitos: Windows, .NET 10 SDK y SQL Server. La solución principal es `NEXUS 2.0.slnx`.
 
 ```powershell
+git clone https://github.com/estluismiguelyucrate-blip/NEXUS.git
+cd NEXUS
 .\Iniciar-NEXUS.bat
 ```
 
@@ -24,9 +26,15 @@ Controles: `A/D` o flechas para moverte, `Espacio/W` para saltar, `J/X` para ata
 
 ## SQL Server
 
-La conexión inicial es `Server=.\SQLEXPRESS;Initial Catalog=NexusCopyDb;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=15`. Al iniciar, NEXUS crea la base y las tablas si la cuenta de Windows tiene permisos. El perfil y las partidas se guardan exclusivamente en SQL Server.
+La conexión inicial es `Server=.\\SQLEXPRESS;Initial Catalog=NexusCopyDb;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=15`. Al iniciar, NEXUS crea la base y las tablas si la cuenta de Windows tiene permisos. El perfil y las partidas se guardan exclusivamente en SQL Server.
 
-Para usar otra instancia, define `NEXUS_SQLSERVER_CONNECTION` antes de iniciar el juego. El esquema repetible está en [NexusGame/sql/001-crear-nexuscopy.sql](NexusGame/sql/001-crear-nexuscopy.sql). La estructura técnica está descrita en [NexusGame/docs/ARQUITECTURA.md](NexusGame/docs/ARQUITECTURA.md), y los pasos de compilación en [NexusGame/docs/GUIA-CLONACION-Y-CI.md](NexusGame/docs/GUIA-CLONACION-Y-CI.md).
+Para usar otra instancia, define `NEXUS_SQLSERVER_CONNECTION` antes de iniciar el juego. El esquema está en [NexusGame/sql/001-crear-nexuscopy.sql](NexusGame/sql/001-crear-nexuscopy.sql).
+
+## Documentación y revisión
+
+- [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md): fragmentos de código, análisis CRUD de SQL Server y solicitud preliminar de infraestructura.
+- [Pruebas y verificación](NexusGame/docs/PRUEBAS.md): resultados observados de guardado y continuación en SQL Server, junto con los casos pendientes.
+- [Arquitectura](NexusGame/docs/ARQUITECTURA.md) y [guía de compilación](NexusGame/docs/GUIA-CLONACION-Y-CI.md).
 
 ## Código
 
