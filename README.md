@@ -27,7 +27,7 @@ El script restaura las dependencias y abre el juego. También puedes abrir `NEXU
 - Administra energía, estabilidad, inventario y experiencia; luego vuelve a la extracción.
 - Guarda y continúa partidas localmente; SQL Server es opcional para copias sincronizadas.
 
-Los guardados locales se almacenan en `%LOCALAPPDATA%\\NEXUS\\savegame.json`. SQL Server es opcional para copias sincronizadas. Para probar o configurar la sincronización, abre **Configuración SQL Server**; la instancia inicial es `Server=.\\SQLEXPRESS;Database=NEXUS;Trusted_Connection=True;TrustServerCertificate=True;`. **Probar y conectar** realiza una prueba de inserción, lectura, actualización y borrado de una partida temporal.
+Los guardados locales se almacenan en `%LOCALAPPDATA%\NEXUS\savegame.json`. SQL Server es opcional para copias sincronizadas. Para probar o configurar la sincronización, abre **Configuración SQL Server**; la instancia inicial es `Server=.\SQLEXPRESS;Database=NEXUS;Trusted_Connection=True;TrustServerCertificate=True;`. **Probar y conectar** realiza una prueba de inserción, lectura, actualización y borrado de una partida temporal.
 
 ## Descargar el instalador
 
