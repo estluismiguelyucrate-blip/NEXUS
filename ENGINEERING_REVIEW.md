@@ -88,7 +88,7 @@ Este fragmento crea el botón para continuar. Cuando el jugador hace clic, se ej
 
 ### 5. Integración de C# con SQL Server
 
-**Ubicación:** `MainForm.cs`, método `SaveSqlBackup`, líneas 605-613, y método `LoadGame`, líneas 615-632.
+**Ubicación:** `MainForm.cs`, métodos `SaveSqlBackup` (línea 632), `LoadGame` (línea 644) y `LoadSqlSession` (línea 664). La acción de prueba se inicia desde `TestSql` (línea 552).
 
 ```csharp
 using var con = await OpenGameDatabase();
@@ -122,7 +122,11 @@ La tabla se prepara desde `EnsureSchema` en `MainForm.cs`, líneas 637-640. No e
 
 El guardado principal se hace en un archivo local dentro de `%LOCALAPPDATA%\NEXUS\savegame.json`. SQL Server es una copia opcional. El botón de continuar intenta recuperar el archivo local y, si corresponde, usa la copia SQL. Esto significa que el juego puede seguir funcionando sin instalar SQL Server.
 
-En esta revisión pude confirmar esos pasos en el código, pero no pude confirmar una conexión real ni una partida guardada y recuperada desde un servidor SQL. Por eso el funcionamiento de la copia SQL queda **pendiente de prueba en una instancia disponible**. No marco esa prueba como aprobada solo por encontrar las consultas en el código.
+En `MainForm.cs`, el botón **Probar y conectar** ahora ejecuta un recorrido de ida y vuelta con SQL: crea una partida con nombre temporal único, la guarda, la recupera desde la tabla, cambia energía y XP, vuelve a guardarla, comprueba los valores y elimina el registro temporal. La partida del jugador no se usa en esta prueba. El juego normal sigue guardando primero en el archivo local y sincroniza la copia SQL cuando la conexión está activa.
+
+Para probarla sin mezclarla con partidas reales, se puede configurar en la ventana de conexión una base de prueba, por ejemplo `NEXUS_QA`, y el servidor local `.\SQLEXPRESS`. El botón prepara la base y la tabla si la cuenta tiene permisos, y muestra el resultado del recorrido.
+
+**Estado de la ejecución real al 30 de noviembre de 2026:** la instancia `.\SQLEXPRESS` no aceptó conexiones desde este equipo; `sqlcmd` devolvió que no encontró la instancia y agotó el tiempo de conexión. Tampoco respondió LocalDB. No pude ejecutar el nuevo recorrido de la interfaz contra el servidor, así que sigue **pendiente** y no está marcado como aprobado. El registro de prueba aún no se ha creado; no se modificaron partidas existentes.
 
 ### Mejoras pendientes de base de datos
 
