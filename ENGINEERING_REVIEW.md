@@ -35,8 +35,12 @@ private readonly List<Objeto> _objetos = new List<Objeto>();
 public bool Agregar(Objeto objeto)
 {
     if (_objetos.Count >= Capacidad)
+    {
+        Consola.Escribir($"Inventario lleno. No puedes llevar {objeto.Nombre}.", ConsoleColor.Yellow);
         return false;
+    }
     _objetos.Add(objeto);
+    Consola.Escribir($"{objeto.Nombre} agregado al inventario.", ConsoleColor.Green);
     return true;
 }
 ```
@@ -135,7 +139,7 @@ Esta es una solicitud inicial para una prueba pequeña en Proxmox. La versión a
 | Pregunta | Solicitud preliminar |
 |---|---|
 | ¿Qué se instalaría en el servidor? | Solo SQL Server Database Engine y la base `NEXUS`. La aplicación NEXUS se instala en cada computadora cliente. |
-| ¿Qué sistema operativo y software? | Una VM con Windows Server 2022 y SQL Server 2022 Express. SSMS se instalaría solo en la computadora de quien administre la base, si hace falta. Son versiones propuestas para la prueba; el proyecto no fija actualmente la versión del motor SQL. |
+| ¿Qué sistema operativo y software? | Una VM con Windows Server 2022 y SQL Server 2022 Express. En cada cliente: Windows y .NET 10 Desktop Runtime para abrir la aplicación WinForms. SSMS se instalaría solo en la computadora de quien administre la base, si hace falta. Son versiones propuestas para la prueba; el proyecto no fija actualmente la versión del motor SQL. |
 | ¿Cuántos recursos? | 2 vCPU, 4 GB de RAM y 60 GB de disco virtual. Es una estimación inicial para pocos estudiantes y una tabla de guardados, no una medición de carga. |
 | ¿Qué motor y versión? | El código usa SQL Server mediante `Microsoft.Data.SqlClient` (paquete 7.1.2). No declara una versión instalada del motor. Se propone SQL Server 2022 Express para la prueba, sujeto a aprobación del docente. |
 | ¿Cómo se conectarían los usuarios? | Cada cliente Windows se conectaría por la red local de la universidad a la VM SQL usando TCP/IP. Se abriría en el firewall solo el puerto configurado para SQL Server y solo desde esa red. El código usa autenticación integrada en su cadena predeterminada; antes de desplegarlo en la red hay que crear y probar las cuentas y permisos necesarios. |
