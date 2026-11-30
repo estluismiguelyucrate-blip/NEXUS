@@ -555,16 +555,43 @@ public sealed partial class MainForm : Form
         {
             using var con=await OpenGameDatabase();await EnsureSchema(con);
             _sqlAvailable=true;
-            _status.Text="●  SQL SERVER: conexión activa";_status.ForeColor=Turquesa;
-            ShowSystemMessage("Conexión activa. El archivo de partidas del Sistema está disponible.","SQL Server",MessageBoxButtons.OK,MessageBoxIcon.Information,owner);
+            await VerifySqlRoundTrip();
+            _status.Text="●  SQL SERVER: guardado y recuperación verificados";_status.ForeColor=Turquesa;
+            ShowSystemMessage("Prueba SQL correcta: inserción, recuperación, actualización y limpieza del registro temporal.","SQL Server",MessageBoxButtons.OK,MessageBoxIcon.Information,owner);
         }
         catch(Exception ex)
         {
             _sqlAvailable=false;
             _status.Text="●  PARTIDA LOCAL ACTIVA  ·  SQL SIN CONEXIÓN";_status.ForeColor=Color.Salmon;
-            ShowSystemMessage("No fue posible conectar. Revisa el servidor, la base de datos y las credenciales.\n\n"+ex.Message,"Conexión no disponible",MessageBoxButtons.OK,MessageBoxIcon.Warning,owner);
+            ShowSystemMessage("No se completó la prueba de guardado SQL. Revisa servidor, base y permisos.\\n\\n"+ex.Message,"Prueba SQL no completada",MessageBoxButtons.OK,MessageBoxIcon.Warning,owner);
         }
     }
+
+    private async Task VerifySqlRoundTrip()
+    {
+        string testName="__NEXUS_SQL_TEST_"+Guid.NewGuid().ToString("N");
+        var session=new GameSession();
+        session.Iniciar(testName,24,0);
+        try
+        {
+            await SaveSqlBackup(session);
+            var inserted=await LoadSqlSession(testName);
+            if(inserted is null || inserted.Cadete.Nombre!=testName || inserted.Cadete.Energia!=session.Cadete.Energia)
+                throw new InvalidOperationException("La partida nueva no regresó con los datos esperados.");
+
+            session.Cadete.CambiarEnergia(-7);
+            session.Cadete.GanarXP(13);
+            await SaveSqlBackup(session);
+            var updated=await LoadSqlSession(testName);
+            if(updated is null || updated.Cadete.Energia!=session.Cadete.Energia || updated.Cadete.XP!=session.Cadete.XP)
+                throw new InvalidOperationException("La actualización no se recuperó con sus nuevos datos.");
+        }
+        finally
+        {
+            await DeleteSqlTestEntry(testName);
+        }
+    }
+
     private async Task SaveGame(bool notify, IWin32Window? owner = null, bool syncCloud = true)
     {
         if(_session is null || _saveInProgress)return;
@@ -602,16 +629,18 @@ public sealed partial class MainForm : Form
         _autosaveTimer.Start();
     }
 
-    private async Task SaveSqlBackup()
+    private async Task SaveSqlBackup(GameSession? sessionOverride = null)
     {
-        if(_session is null)return;
+        var session=sessionOverride ?? _session;
+        if(session is null)return;
         using var con=await OpenGameDatabase();await EnsureSchema(con);
         using var cmd=con.CreateCommand();
         cmd.CommandText="IF EXISTS (SELECT 1 FROM dbo.PartidaNexus WHERE NombreCadete=@nombre) UPDATE dbo.PartidaNexus SET Fila=@fila,Columna=@columna,Energia=@energia,Estabilidad=@estabilidad,XP=@xp,EstadoJson=@estado,FechaActualizacion=SYSUTCDATETIME() WHERE NombreCadete=@nombre ELSE INSERT dbo.PartidaNexus(NombreCadete,Fila,Columna,Energia,Estabilidad,XP,EstadoJson) VALUES(@nombre,@fila,@columna,@energia,@estabilidad,@xp,@estado);";
-        cmd.Parameters.AddWithValue("@nombre",_session.Cadete.Nombre);cmd.Parameters.AddWithValue("@fila",_session.Mapa.Fila);cmd.Parameters.AddWithValue("@columna",_session.Mapa.Columna);
-        cmd.Parameters.AddWithValue("@energia",_session.Cadete.Energia);cmd.Parameters.AddWithValue("@estabilidad",_session.Cadete.Estabilidad);cmd.Parameters.AddWithValue("@xp",_session.Cadete.XP);
-        cmd.Parameters.Add("@estado",System.Data.SqlDbType.NVarChar,-1).Value=_session.Exportar();await cmd.ExecuteNonQueryAsync();
+        cmd.Parameters.AddWithValue("@nombre",session.Cadete.Nombre);cmd.Parameters.AddWithValue("@fila",session.Mapa.Fila);cmd.Parameters.AddWithValue("@columna",session.Mapa.Columna);
+        cmd.Parameters.AddWithValue("@energia",session.Cadete.Energia);cmd.Parameters.AddWithValue("@estabilidad",session.Cadete.Estabilidad);cmd.Parameters.AddWithValue("@xp",session.Cadete.XP);
+        cmd.Parameters.Add("@estado",System.Data.SqlDbType.NVarChar,-1).Value=session.Exportar();await cmd.ExecuteNonQueryAsync();
     }
+
     private async Task LoadGame()
     {
         if(File.Exists(LocalSavePath))
@@ -621,17 +650,35 @@ public sealed partial class MainForm : Form
                 string localJson=await File.ReadAllTextAsync(LocalSavePath);
                 _session=GameSession.Restaurar(localJson);_nombre=_session.Cadete.Nombre;_failureReported=false;ShowGame();return;
             }
-            catch(Exception ex){ShowSystemMessage("El archivo de partida local está dañado y no se pudo recuperar.\n\n"+ex.Message,"Error de partida",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+            catch(Exception ex){ShowSystemMessage("El archivo de partida local está dañado y no se pudo recuperar.\\n\\n"+ex.Message,"Error de partida",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
         }
         try
         {
-            using var con=await OpenGameDatabase();await EnsureSchema(con);
-            using var cmd=new SqlCommand("SELECT TOP 1 EstadoJson FROM dbo.PartidaNexus WHERE EstadoJson IS NOT NULL ORDER BY FechaActualizacion DESC",con);
-            string? json=(string?)await cmd.ExecuteScalarAsync();
-            if(string.IsNullOrWhiteSpace(json)){ShowSystemMessage("No hay una partida sincronizada disponible para recuperar.","Sin partidas",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
-            _session=GameSession.Restaurar(json);_nombre=_session.Cadete.Nombre;_failureReported=false;ShowGame();
+            _session=await LoadSqlSession();
+            if(_session is null){ShowSystemMessage("No hay una partida sincronizada disponible para recuperar.","Sin partidas",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
+            _nombre=_session.Cadete.Nombre;_failureReported=false;ShowGame();
         }
-        catch(Exception ex){ShowSystemMessage("No hay una partida local guardada todavía y no se pudo consultar SQL Server. Inicia una incursión nueva; después podrás guardar en este equipo sin instalar SQL Server.\n\n"+ex.Message,"Sin partida guardada",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+        catch(Exception ex){ShowSystemMessage("No hay una partida local guardada todavía y no se pudo consultar SQL Server. Inicia una incursión nueva; después podrás guardar en este equipo sin instalar SQL Server.\\n\\n"+ex.Message,"Sin partida guardada",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+    }
+
+    private async Task<GameSession?> LoadSqlSession(string? nombreCadete = null)
+    {
+        using var con=await OpenGameDatabase();await EnsureSchema(con);
+        using var cmd=con.CreateCommand();
+        cmd.CommandText=string.IsNullOrWhiteSpace(nombreCadete)
+            ? "SELECT TOP 1 EstadoJson FROM dbo.PartidaNexus WHERE EstadoJson IS NOT NULL ORDER BY FechaActualizacion DESC"
+            : "SELECT EstadoJson FROM dbo.PartidaNexus WHERE NombreCadete=@nombre";
+        if(!string.IsNullOrWhiteSpace(nombreCadete))cmd.Parameters.AddWithValue("@nombre",nombreCadete);
+        string? json=(string?)await cmd.ExecuteScalarAsync();
+        return string.IsNullOrWhiteSpace(json)?null:GameSession.Restaurar(json);
+    }
+
+    private async Task DeleteSqlTestEntry(string nombreCadete)
+    {
+        using var con=await OpenGameDatabase();
+        using var cmd=new SqlCommand("DELETE FROM dbo.PartidaNexus WHERE NombreCadete=@nombre",con);
+        cmd.Parameters.AddWithValue("@nombre",nombreCadete);
+        await cmd.ExecuteNonQueryAsync();
     }
 
     private static async Task EnsureSchema(SqlConnection con)
