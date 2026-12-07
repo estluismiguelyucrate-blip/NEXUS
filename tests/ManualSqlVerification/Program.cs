@@ -165,6 +165,13 @@ try
     Record("DELETE-01 / SQL-ERR-02", deleteAtomic,
         deleteAtomic ? "Falló el trigger después del DELETE principal; rollback conservó encabezado y colecciones." : "El guardado no se recuperó íntegramente tras el fallo inducido.");
 
+    _ = Call("Complete", profile, int.MaxValue, int.MaxValue);
+    bool rewardSaturated = Get<int>(profile, "Experience") == int.MaxValue
+        && Get<int>(profile, "Credits") == int.MaxValue
+        && Get<int>(profile, "BestScore") == int.MaxValue;
+    Record("REWARD-OVERFLOW-01", rewardSaturated,
+        rewardSaturated ? "Score y fragmentos en int.MaxValue no desbordaron XP, créditos ni récord." : "Una recompensa extrema produjo valores fuera de rango.");
+
     var oldExperience = Get<int>(profile, "Experience");
     var oldCredits = Get<int>(profile, "Credits");
     var oldCleared = Get<int>(profile, "ClearedDungeons");

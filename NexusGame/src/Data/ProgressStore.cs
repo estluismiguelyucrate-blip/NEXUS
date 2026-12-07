@@ -52,12 +52,16 @@ internal static class ProgressStore
         string before = profile.Rank;
         int oldExperience = profile.Experience, oldCredits = profile.Credits;
         int oldCleared = profile.ClearedDungeons, oldBest = profile.BestScore;
-        int xp = 140 + Math.Max(0, shards) * 5 + Math.Max(0, score) / 80;
-        int credits = 60 + Math.Max(0, shards) * 2;
-        profile.Experience += xp;
-        profile.Credits += credits;
-        profile.ClearedDungeons++;
-        profile.BestScore = Math.Max(profile.BestScore, score);
+        long safeShards = Math.Max(0L, shards);
+        long safeScore = Math.Max(0L, score);
+        int xp = (int)Math.Min(int.MaxValue, 140L + safeShards * 5L + safeScore / 80L);
+        int credits = (int)Math.Min(int.MaxValue, 60L + safeShards * 2L);
+        profile.Experience = AddProgress(profile.Experience, xp);
+        profile.Credits = AddProgress(profile.Credits, credits);
+        profile.ClearedDungeons = AddProgress(profile.ClearedDungeons, 1);
+        profile.BestScore = Math.Max(profile.BestScore, (int)safeScore);
+        xp = (int)Math.Min(int.MaxValue, (long)profile.Experience - oldExperience);
+        credits = (int)Math.Min(int.MaxValue, (long)profile.Credits - oldCredits);
         try { Save(profile); }
         catch
         {
@@ -257,6 +261,9 @@ internal static class ProgressStore
         command.Parameters.AddWithValue("@best", profile.BestScore);
         command.ExecuteNonQuery();
     }
+
+    private static int AddProgress(int current, int increment) =>
+        (int)Math.Clamp((long)Math.Max(0, current) + Math.Max(0, increment), 0L, int.MaxValue);
 
     private static InvalidOperationException CreateConnectionError(Exception inner) => new(
         "NEXUS necesita SQL Server para cargar y guardar el progreso. Inicia SQL Server Express o " +

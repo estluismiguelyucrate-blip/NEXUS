@@ -36,6 +36,7 @@ Para usar otra instancia, define `NEXUS_SQLSERVER_CONNECTION` antes de iniciar e
 - [Pruebas y verificación](NexusGame/docs/PRUEBAS.md): resultados observados de guardado y continuación en SQL Server, junto con los casos pendientes.
 - [Arquitectura](NexusGame/docs/ARQUITECTURA.md) y [guía de compilación](NexusGame/docs/GUIA-CLONACION-Y-CI.md).
 - [Notas de versión RC1](docs/RELEASE_NOTES_v1.0.0-rc.1.md) y [seguimiento de QA pendiente](https://github.com/estluismiguelyucrate-blip/NEXUS/issues/2).
+- [Notas de versión RC2](docs/RELEASE_NOTES_v1.0.0-rc.2.md), [verificador SQL](tests/ManualSqlVerification/README.md) y ejecución registrada del 6 de diciembre.
 
 ## Código
 

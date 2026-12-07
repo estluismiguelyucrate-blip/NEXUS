@@ -3,13 +3,13 @@
 ## Contenido
 
 - Código fuente C# Windows Forms del juego en `NexusGame/`.
-- Paquete autónomo para Windows x64 adjunto a este Release; se ejecuta con `NEXUS.exe` desde la carpeta extraída y requiere SQL Server disponible y configurado.
+- Paquete ZIP para Windows x64 adjunto a este Release; requiere .NET Desktop Runtime 10 x64 y SQL Server disponible y configurado.
 - Esquema SQL y documentación de compilación, configuración y arquitectura.
 
 ## Verificación efectuada para esta publicación
 
 - `dotnet build "NEXUS 2.0.slnx" --configuration Release`: compilación completada sin errores ni advertencias en el clon limpio.
-- `dotnet publish NexusGame/NexusCopia.csproj --configuration Release --runtime win-x64 --self-contained true`: publicación autónoma win-x64 completada.
+- La publicación autocontenida se compiló localmente, pero el activo adjunto es framework-dependent. Usa el .NET Desktop Runtime 10 x64; los pasos SQL pendientes se documentan en la matriz de QA.
 - La documentación del repositorio registra una sesión anterior de guardado y continuación de partida desde SQL Server. Esa evidencia no equivale a una nueva prueba de cierre completo/reinicio efectuada en esta RC.
 
 ## Límites conocidos
