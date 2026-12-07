@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Remove="nexus visual/**/*.cs" />
     <Compile Remove="NexusGame/**/*.cs" />
+    <Compile Remove="tests/**/*.cs" />
     <None Remove="assets\nexus-logo.png" />
     <Content Include="assets\nexus-logo.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="assets\nexus.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
